@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<!--
+  astro_hunt: GitHub Page interactiva que funciona como frontend del pipeline (borrador).
+
+  Datos: data/astro_hunt_v36.json, exportado sin cambios desde los CSV congelados de
+  validation_v3.6/ y desde config.yaml del repositorio github.com/effywhitedva-ops/astro-hunt.
+  Lógica: js/decision.js vuelve a aplicar la capa de decisión del pipeline sobre esos valores.
+  Interfaz: js/app.js dibuja el explorador.
+
+  Bilingüe: cada texto traducible aparece dos veces (<span lang="en"> y <span lang="es">)
+  y el CSS oculta el idioma que no corresponde según <html lang>. Sin JavaScript la
+  parte descriptiva se sigue leyendo en inglés; el explorador necesita JavaScript.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>astro_hunt: interactive pipeline explorer for NASA TESS exoplanet candidates</title>
+<meta name="description" content="Interactive web frontend of astro_hunt, a reproducible pipeline for preregistered, blind-validated triage of NASA TESS exoplanet candidates (TOIs).">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05030f">
+<!-- Ícono de pestaña: una estrella con un pequeño tránsito, en SVG incrustado. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305030f'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23ffd58a'/%3E%3Ccircle cx='38' cy='27' r='4' fill='%2305030f'/%3E%3C/svg%3E">
+<!-- Idioma inicial antes de pintar, para evitar parpadeos.
+     Prioridad: 1) ?lang=en|es en la URL; 2) elección guardada con el botón; 3) inglés. -->
+<script>
+(function () {
+  var KEY = "astro-hunt-lang", lang = null, q = null;
+  try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
+  if (q === "en" || q === "es") { lang = q; try { localStorage.setItem(KEY, lang); } catch (e) {} }
+  if (!lang) { try { var s = localStorage.getItem(KEY); if (s === "en" || s === "es") lang = s; } catch (e) {} }
+  document.documentElement.lang = lang || "en";
+})();
+</script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main"><span lang="en">Skip to content</span><span lang="es">Saltar al contenido</span></a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#main">astro<span>_hunt</span></a>
+    <nav aria-label="Sections">
+      <a href="#what"><span lang="en">What it does</span><span lang="es">Qué hace</span></a>
+      <a href="#explorer"><span lang="en">Pipeline explorer</span><span lang="es">Explorador</span></a>
+      <a href="#results"><span lang="en">Validation</span><span lang="es">Validación</span></a>
+      <a href="#use"><span lang="en">Install &amp; use</span><span lang="es">Instalación y uso</span></a>
+      <a href="#cite"><span lang="en">Cite</span><span lang="es">Citar</span></a>
+    </nav>
+    <!-- Selector de idioma con aria-pressed para lectores de pantalla. -->
+    <div class="lang" role="group" aria-label="Language / Idioma">
+      <button type="button" data-set-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-set-lang="es" aria-pressed="false">ES</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ======================= PORTADA ======================= -->
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow"><span lang="en">Open-source software · MIT License · v1.0.1 · interactive pipeline explorer</span><span lang="es">Software de código abierto · Licencia MIT · v1.0.1 · explorador interactivo del pipeline</span></p>
+      <h1>astro_hunt</h1>
+      <p class="lead">
+        <span lang="en">Reproducible, preregistered and blind-validated triage of NASA TESS exoplanet candidates (TOIs).</span>
+        <span lang="es">Triage reproducible, preregistrado y validado a ciegas de candidatos a exoplanetas del telescopio TESS de la NASA (TOIs).</span>
+      </p>
+      <p class="byline">
+        <span lang="en">By <strong>Effy Viridis</strong>, Independent Researcher, El Salvador · ORCID <a href="https://orcid.org/0009-0004-5620-5352">0009-0004-5620-5352</a></span>
+        <span lang="es">Por <strong>Effy Viridis</strong>, Investigadora Independiente, El Salvador · ORCID <a href="https://orcid.org/0009-0004-5620-5352">0009-0004-5620-5352</a></span>
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="#explorer"><span lang="en">Explore the pipeline</span><span lang="es">Explorar el pipeline</span></a>
+        <a class="btn" href="https://github.com/effywhitedva-ops/astro-hunt"><span lang="en">View on GitHub</span><span lang="es">Ver en GitHub</span></a>
+        <a class="btn" href="https://doi.org/10.5281/zenodo.25393015">Zenodo DOI 10.5281/zenodo.25393015</a>
+      </div>
+      <!-- Cifras clave de la validación ciega v3.6 (tabla del README). -->
+      <ul class="stats">
+        <li><b>30</b><span lang="en">unseen TOIs in the 8th blind set</span><span lang="es">TOIs inéditos en el 8.º conjunto ciego</span></li>
+        <li><b>14/15</b><span lang="en">confirmed/known planets not rejected</span><span lang="es">planetas confirmados/conocidos no rechazados</span></li>
+        <li><b>12/15</b><span lang="en">false positives rejected</span><span lang="es">falsos positivos rechazados</span></li>
+        <li><b>3/4</b><span lang="en">preregistered goals met</span><span lang="es">metas preregistradas cumplidas</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ======================= QUÉ HACE ======================= -->
+  <section id="what" class="wrap">
+    <h2><span lang="en">What it does</span><span lang="es">Qué hace</span></h2>
+    <div class="two">
+      <div>
+        <h3><span lang="en">The problem</span><span lang="es">El problema</span></h3>
+        <p><span lang="en">NASA's TESS space telescope watches thousands of stars for small, periodic dips in brightness that might be a planet crossing in front of its star. Most dips are not planets: many are false alarms, such as pairs of stars eclipsing each other (eclipsing binaries) or a bright neighbor star leaking light into the target's pixels.</span>
+        <span lang="es">El telescopio espacial TESS de la NASA observa miles de estrellas buscando pequeños bajones periódicos de luz que podrían ser un planeta pasando por delante de su estrella. La mayoría de esos bajones no son planetas, sino falsas alarmas: estrellas que se eclipsan entre sí (binarias eclipsantes) o una estrella vecina brillante cuya luz contamina los píxeles del blanco.</span></p>
+      </div>
+      <div>
+        <h3><span lang="en">The tool</span><span lang="es">La herramienta</span></h3>
+        <p><span lang="en"><code>astro_hunt</code> is an automatic, reproducible filter built strictly on public TESS and Gaia DR3 data. Given a TESS candidate (a TOI identifier or local SPOC FITS light curve and Target Pixel File), it downloads or reads the light curves and pixel images, checks whether the dip truly comes from the target star or from a neighbor, tests for eclipsing-binary signatures, and runs multi-seed TRICERATOPS statistical validation.</span>
+        <span lang="es"><code>astro_hunt</code> es un filtro automático y reproducible que trabaja únicamente con datos públicos de TESS y Gaia DR3. Le das un candidato de TESS (un identificador TOI o archivos FITS SPOC locales de curva de luz y píxeles) y el programa descarga o lee las mediciones, comprueba si el bajón realmente viene de la estrella objetivo o de una vecina, busca señales de estrella binaria y ejecuta validación estadística multisemilla con TRICERATOPS.</span></p>
+      </div>
+    </div>
+    <h3><span lang="en">Three clear boxes, each with the exact reason</span><span lang="es">Tres cajas claras, cada una con el motivo exacto</span></h3>
+    <div class="cards">
+      <article class="card ok">
+        <h4><span lang="en">Likely planet</span><span lang="es">Planeta probable</span> <code>PLANETA_PROBABLE</code></h4>
+        <p><span lang="en">Passes 1D vetting, pixel centroid checks, and TRICERATOPS statistical thresholds. Candidates with <code>Rp &gt; 8 R_earth</code> are explicitly tagged <code>[GIGANTE_SIN_VALIDAR]</code>, because giant planets, brown dwarfs, and small stars overlap in radius.</span>
+        <span lang="es">Supera el vetting 1D, las pruebas de centroide en píxeles y los umbrales estadísticos de TRICERATOPS. Los candidatos con <code>Rp &gt; 8 R_tierra</code> quedan marcados explícitamente como <code>[GIGANTE_SIN_VALIDAR]</code>, porque planetas gigantes, enanas marrones y estrellas pequeñas comparten el mismo rango de radio.</span></p>
+      </article>
+      <article class="card bad">
+        <h4><span lang="en">Likely false positive</span><span lang="es">Falso positivo probable</span> <code>FALSO_POSITIVO</code></h4>
+        <p><span lang="en">Rejected by hard 1D binary physics, confirmed off-target pixel contamination on a capable Gaia neighbor, TRICERATOPS nearby-false-positive probability (<code>NFPP &gt; 0.10</code>), or stable high FPP combined with independent 1D binary evidence.</span>
+        <span lang="es">Descartado por física 1D de binaria eclipsante, contaminación confirmada en píxeles hacia una vecina Gaia capaz de explicar la profundidad, probabilidad de falso positivo cercano en TRICERATOPS (<code>NFPP &gt; 0.10</code>) o FPP alto estable combinado con evidencia 1D independiente de binaria.</span></p>
+      </article>
+      <article class="card warn">
+        <h4><span lang="en">Needs human review</span><span lang="es">Necesita revisión humana</span> <code>NECESITA_REVISION</code></h4>
+        <p><span lang="en">The public photometric data alone cannot decide safely, for example with fewer than 3 transits, an ambiguous pixel centroid, or disagreement between Monte Carlo seeds.</span>
+        <span lang="es">La fotometría pública no alcanza para decidir de forma segura, por ejemplo con menos de 3 tránsitos, un centroide ambiguo o desacuerdo entre semillas Monte Carlo.</span></p>
+      </article>
+    </div>
+    <p class="note"><span lang="en"><strong>What it does NOT do:</strong> <code>astro_hunt</code> does not confirm planets on its own. Confirming a planet mass still requires ground-based follow-up, such as radial-velocity spectroscopy or high-resolution imaging. Its concrete use case is saving hours of manual triage while keeping every decision transparent, scripted, and repeatable.</span>
+    <span lang="es"><strong>Qué NO hace:</strong> <code>astro_hunt</code> no confirma planetas por sí solo. Confirmar la masa de un planeta sigue requiriendo telescopios en tierra, como espectroscopía de velocidad radial o imagen de alta resolución. Su caso de uso concreto es ahorrar horas de revisión manual dejando cada paso documentado y repetible por cualquier persona.</span></p>
+  </section>
+
+  <!-- ======================= EXPLORADOR INTERACTIVO ======================= -->
+  <section id="explorer" class="wrap wide">
+    <h2><span lang="en">Interactive pipeline explorer</span><span lang="es">Explorador interactivo del pipeline</span></h2>
+    <p><span lang="en">Pick a real target processed by the frozen v3.6 pipeline and walk through every stage. Each stage shows the values the pipeline computed and recorded, the frozen threshold it was compared with, and the decision taken. The decision logic of the pipeline is re-applied in your browser to the recorded values, and the result is compared with the published classification.</span>
+    <span lang="es">Elige un objetivo real procesado por el pipeline congelado v3.6 y recorre cada etapa. Cada etapa muestra los valores que el pipeline calculó y registró, el umbral congelado con el que se compararon y la decisión tomada. La lógica de decisión del pipeline se vuelve a aplicar en tu navegador sobre los valores registrados, y el resultado se compara con la clasificación publicada.</span></p>
+    <p class="note small"><span lang="en"><strong>Scope:</strong> GitHub Pages only serves static files, so this page does not download TESS data or run BLS, pixel images, or TRICERATOPS. Those computations were done by the Python pipeline; the page uses their recorded outputs. To run the full pipeline on new data, use the code in the repository.</span>
+    <span lang="es"><strong>Alcance:</strong> GitHub Pages solo sirve archivos estáticos, así que esta página no descarga datos de TESS ni ejecuta BLS, imágenes de píxeles o TRICERATOPS. Esos cálculos los hizo el pipeline en Python; la página usa sus salidas registradas. Para ejecutar el pipeline completo con datos nuevos, usa el código del repositorio.</span></p>
+    <noscript><p class="note"><span lang="en">The interactive explorer needs JavaScript. The validation tables below are also available in the repository.</span><span lang="es">El explorador interactivo necesita JavaScript. Las tablas de validación de abajo también están en el repositorio.</span></p></noscript>
+
+    <div class="explorer" id="explorer-app">
+      <!-- Panel izquierdo: conjunto, filtros y lista de objetivos (lo llena js/app.js). -->
+      <aside class="picker" aria-label="Targets">
+        <!-- Solo se muestra la validación ciega v3.6: es el único conjunto que mide el desempeño con objetivos inéditos. -->
+        <p class="small muted"><span lang="en">Blind validation v3.6 · 30 unseen TOIs</span><span lang="es">Validación ciega v3.6 · 30 TOIs inéditos</span></p>
+        <label class="lbl" for="target-search"><span lang="en">Search TOI or TIC</span><span lang="es">Buscar TOI o TIC</span></label>
+        <input id="target-search" type="search" autocomplete="off">
+        <div class="filters" id="box-filters" role="group" aria-label="Filter by box"></div>
+        <p class="small muted" id="list-count"></p>
+        <ul class="targets" id="target-list"></ul>
+      </aside>
+
+      <!-- Panel derecho: cabecera del objetivo, recorrido por etapas y detalle. -->
+      <div class="viewer">
+        <div class="target-head" id="target-head"></div>
+        <div class="stagebar" id="stagebar" role="tablist" aria-label="Pipeline stages"></div>
+        <div class="stage-nav">
+          <button type="button" class="btn" id="prev-stage">◀ <span lang="en">Previous</span><span lang="es">Anterior</span></button>
+          <button type="button" class="btn" id="play-stages">▶ <span lang="en">Play</span><span lang="es">Reproducir</span></button>
+          <button type="button" class="btn" id="next-stage"><span lang="en">Next</span><span lang="es">Siguiente</span> ▶</button>
+        </div>
+        <div class="stage-detail" id="stage-detail" role="tabpanel" aria-live="polite"></div>
+        <div class="verify" id="verify-line"></div>
+      </div>
+    </div>
+
+    <!-- Mapa FPP/NFPP: cada punto es un objetivo con TRICERATOPS ejecutado. -->
+    <h3><span lang="en">TRICERATOPS map (FPP vs NFPP)</span><span lang="es">Mapa de TRICERATOPS (FPP frente a NFPP)</span></h3>
+    <p class="small"><span lang="en">Median FPP and NFPP of every target in the blind validation set for which TRICERATOPS ran. Dashed lines are the published thresholds of Giacalone et al. (2021). Click a point to open that target in the explorer.</span>
+    <span lang="es">FPP y NFPP medianos de cada objetivo del conjunto de validación ciega en el que se ejecutó TRICERATOPS. Las líneas discontinuas son los umbrales publicados de Giacalone et al. (2021). Haz clic en un punto para abrir ese objetivo en el explorador.</span></p>
+    <div class="scatter-wrap"><svg id="scatter" viewBox="0 0 640 440" role="img" aria-label="FPP vs NFPP"></svg></div>
+    <p class="small muted" id="scatter-note"></p>
+  </section>
+
+  <!-- ======================= VALIDACIÓN ======================= -->
+  <section id="results" class="wrap">
+    <h2><span lang="en">Preregistered blind validation (v3.6, 8th blind set)</span><span lang="es">Validación ciega preregistrada (v3.6, 8.º conjunto ciego)</span></h2>
+    <p><span lang="en">Release <code>v1.0.0</code> packages the exact, frozen <code>v3.6</code> scientific pipeline without altering a single threshold or formula. Before selecting or running the 8th independent blind set (<code>seed=2033</code>), all 22 code, configuration, and exclusion-list hashes were cryptographically frozen.</span>
+    <span lang="es">La versión <code>v1.0.0</code> empaqueta exactamente el pipeline científico congelado de <code>v3.6</code> sin modificar ningún umbral ni ninguna fórmula. Antes de seleccionar o ejecutar el 8.º conjunto ciego independiente (<code>seed=2033</code>), los 22 hashes SHA-256 de código, configuración y listas de exclusión quedaron congelados.</span></p>
+    <ul class="facts">
+      <li><span lang="en"><strong>Sample:</strong> 30 completely unseen TOIs (15 <code>CP/KP</code> confirmed/known planets + 15 <code>FP</code> false positives), <code>&gt;= 2</code> SPOC 2-minute sectors, period in <code>[0.25, 20.0]</code> days, depth <code>&gt;= 300 ppm</code>.</span>
+      <span lang="es"><strong>Muestra:</strong> 30 TOIs completamente inéditos (15 planetas confirmados/conocidos <code>CP/KP</code> y 15 falsos positivos <code>FP</code>), con <code>&gt;= 2</code> sectores SPOC de 2 minutos, periodo en <code>[0.25, 20.0]</code> días y profundidad <code>&gt;= 300 ppm</code>.</span></li>
+      <li><span lang="en"><strong>Leakage control:</strong> 0 overlap by TIC, TOI, base star, or <code>&lt; 15 arcsec</code> sky separation against all prior calibration and blind sets (<code>v2</code> through <code>v3.5</code> plus extended calibration <code>seed=142</code>).</span>
+      <span lang="es"><strong>Control de fugas:</strong> 0 solapamientos por TIC, TOI, estrella base o separación en el cielo <code>&lt; 15 arcsec</code> contra todos los conjuntos previos (<code>v2</code> a <code>v3.5</code> más la calibración ampliada <code>seed=142</code>).</span></li>
+      <li><span lang="en"><strong>Execution hygiene:</strong> single process, cold start (<code>use_cache=False</code>), 100% ExoFOP disposition match verified against the frozen snapshot.</span>
+      <span lang="es"><strong>Higiene de ejecución:</strong> un solo proceso, arranque en frío (<code>use_cache=False</code>) y verificación 100 % exacta de disposiciones contra la captura congelada de ExoFOP.</span></li>
+    </ul>
+
+    <div class="tablebox">
+    <table>
+      <caption><span lang="en">Preregistered metrics, blind result v3.6 (seed=2033)</span><span lang="es">Métricas preregistradas, resultado ciego v3.6 (seed=2033)</span></caption>
+      <thead><tr>
+        <th scope="col"><span lang="en">Preregistered metric</span><span lang="es">Métrica preregistrada</span></th>
+        <th scope="col"><span lang="en">Blind result</span><span lang="es">Resultado ciego</span></th>
+        <th scope="col"><span lang="en">Goal</span><span lang="es">Meta</span></th>
+        <th scope="col"><span lang="en">Status</span><span lang="es">Estado</span></th>
+      </tr></thead>
+      <tbody>
+        <tr><th scope="row"><span lang="en">CP/KP not rejected (exact period or flagged alias)</span><span lang="es">CP/KP no rechazados (periodo exacto o alias marcado)</span></th>
+          <td><strong>14/15 (93.3%)</strong><br><span class="small"><span lang="en">15/15 any period, 0 CP/KP in FP</span><span lang="es">15/15 cualquier periodo, 0 CP/KP en FP</span></span></td>
+          <td><code>&gt;= 80%</code></td><td class="met"><span lang="en">Met</span><span lang="es">Cumple</span></td></tr>
+        <tr><th scope="row"><span lang="en">FP rejected</span><span lang="es">FP rechazados</span></th>
+          <td><strong>12/15 (80.0%)</strong></td><td><code>&gt;= 80%</code></td><td class="met"><span lang="en">Met</span><span lang="es">Cumple</span></td></tr>
+        <tr><th scope="row"><span lang="en">Routed to <code>NECESITA_REVISION</code></span><span lang="es">Enviados a <code>NECESITA_REVISION</code></span></th>
+          <td><strong>5/30 (16.7%)</strong></td><td><code>&lt;= 40%</code></td><td class="met"><span lang="en">Met</span><span lang="es">Cumple</span></td></tr>
+        <tr><th scope="row"><span lang="en">FP in <code>PLANETA_PROBABLE</code></span><span lang="es">FP en <code>PLANETA_PROBABLE</code></span></th>
+          <td><strong>1/15</strong></td><td><code>0</code></td><td class="miss"><span lang="en">Not met</span><span lang="es">No cumple</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="outcome"><strong><span lang="en">Overall outcome: 3 of 4 preregistered goals met.</span><span lang="es">Balance global: 3 de 4 metas preregistradas cumplidas.</span></strong></p>
+
+    <!-- Matrices contadas en el navegador a partir de los CSV exportados (js/app.js). -->
+    <div class="tablebox" id="matrices"></div>
+
+    <h3><span lang="en">Honest discussion of the single miss (<code>TOI-4462.01</code>)</span><span lang="es">Discusión honesta del único fallo (<code>TOI-4462.01</code>)</span></h3>
+    <p><span lang="en">The single false positive that entered <code>PLANETA_PROBABLE</code> is <code>TOI-4462.01</code>, and the pipeline explicitly tagged it <code>[GIGANTE_SIN_VALIDAR]</code>. In ExoFOP, its disposition is <code>TFOP FP(SEB1)</code> (a single-lined spectroscopic binary: a low-mass stellar companion whose physical radius matches a hot Jupiter). In TESS photometry alone, it shows no 1D binary asymmetry, TRICERATOPS assigns <code>FPP = 0.0104</code>, and its TPF centroid peak reaches <code>4.83σ</code> (just below the frozen <code>5.0σ</code> threshold).</span>
+    <span lang="es">El único falso positivo que entró en <code>PLANETA_PROBABLE</code> es <code>TOI-4462.01</code>, y el propio pipeline lo marcó como <code>[GIGANTE_SIN_VALIDAR]</code>. En ExoFOP figura como <code>TFOP FP(SEB1)</code> (una binaria espectroscópica de una sola línea: una compañera estelar de baja masa cuyo tamaño coincide con el de un Júpiter caliente). En la fotometría de TESS no muestra asimetría 1D de binaria, TRICERATOPS le asigna <code>FPP = 0.0104</code> y su pico de centroide TPF queda en <code>4.83σ</code> (justo por debajo del umbral congelado de <code>5.0σ</code>).</span></p>
+    <p><span lang="en">Rather than tuning thresholds post-hoc to hide this target, the pipeline is frozen and published as-is. <code>TOI-4462.01</code> illustrates a genuine physical limit of photometry-only vetting: distinguishing a hot Jupiter from a planet-sized stellar companion (<code>SEB1</code>) requires radial-velocity spectroscopy. <a href="#explorer" data-open-target="blind:TOI-4462.01"><span lang="en">See TOI-4462.01 in the explorer</span><span lang="es">Ver TOI-4462.01 en el explorador</span></a>.</span>
+    <span lang="es">En lugar de retocar umbrales a posteriori para ocultar este caso, el pipeline se congela y se publica tal cual. <code>TOI-4462.01</code> muestra un límite físico real del vetting puramente fotométrico: distinguir un Júpiter caliente de una estrella compañera de tamaño planetario (<code>SEB1</code>) requiere espectroscopía de velocidad radial. <a href="#explorer" data-open-target="blind:TOI-4462.01"><span lang="en">See TOI-4462.01 in the explorer</span><span lang="es">Ver TOI-4462.01 en el explorador</span></a>.</span></p>
+    <p class="small"><span lang="en">All frozen validation artifacts (preregistration YAML, SHA-256 manifests, per-target CSVs, per-sector TPF JSON logs, and calibration variant tables) are archived untouched in the repository's <a href="https://github.com/effywhitedva-ops/astro-hunt/tree/main/validation_v3.6"><code>validation_v3.6/</code></a> folder.</span>
+    <span lang="es">Todos los artefactos congelados de validación (YAML de preregistro, manifiestos SHA-256, CSV por objetivo, logs JSON de TPF por sector y tablas de variantes de calibración) se conservan intactos en la carpeta <a href="https://github.com/effywhitedva-ops/astro-hunt/tree/main/validation_v3.6"><code>validation_v3.6/</code></a> del repositorio.</span></p>
+
+    <!-- Verificación de fidelidad de la página, calculada en el navegador. -->
+    <h3><span lang="en">Fidelity check of this page</span><span lang="es">Comprobación de fidelidad de esta página</span></h3>
+    <div id="fidelity" class="note small"></div>
+    <details class="small">
+      <summary><span lang="en">Source files and SHA-256</span><span lang="es">Archivos fuente y SHA-256</span></summary>
+      <ul id="sources" class="mono"></ul>
+    </details>
+  </section>
+
+  <!-- ======================= INSTALACIÓN Y USO ======================= -->
+  <section id="use" class="wrap alt">
+    <h2><span lang="en">Installation and use</span><span lang="es">Instalación y uso</span></h2>
+    <p><span lang="en"><code>astro_hunt</code> is tested on Python 3.11 and 3.12 with pinned scientific dependencies in <code>requirements.txt</code>. First clone the repository:</span>
+    <span lang="es"><code>astro_hunt</code> está verificado en Python 3.11 y 3.12 con dependencias fijadas en <code>requirements.txt</code>. Primero clona el repositorio:</span></p>
+    <pre><code>git clone https://github.com/effywhitedva-ops/astro-hunt.git
+cd astro-hunt</code></pre>
+    <div class="two">
+      <div><h3>Linux / macOS (bash)</h3>
+<pre><code>python3 -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt</code></pre></div>
+      <div><h3>Windows (PowerShell)</h3>
+<pre><code>py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt</code></pre></div>
+    </div>
+    <p><span lang="en">The unified CLI (<code>src/astro_hunt_cli.py</code>) supports both English (<code>--lang en</code>) and Spanish (<code>--lang es</code>, default).</span>
+    <span lang="es">La interfaz de línea de comandos (<code>src/astro_hunt_cli.py</code>) soporta español (<code>--lang es</code>, por defecto) e inglés (<code>--lang en</code>).</span></p>
+    <h3><span lang="en">Show CLI help</span><span lang="es">Ver la ayuda de la CLI</span></h3>
+    <pre><code>python src/astro_hunt_cli.py --lang en --help
+python src/astro_hunt_cli.py --lang es --help</code></pre>
+    <h3><span lang="en">Run the automated test suite (47 unit &amp; real FITS tests)</span><span lang="es">Ejecutar la suite de pruebas (47 pruebas unitarias y con FITS reales)</span></h3>
+    <pre><code>pytest -v tests/test_pipeline.py
+# <span lang="en">Or via the CLI:</span><span lang="es">O desde la CLI:</span>
+python src/astro_hunt_cli.py --lang en test</code></pre>
+    <h3><span lang="en">Audit a single TESS target from SPOC FITS files</span><span lang="es">Auditar un objetivo TESS desde archivos FITS SPOC</span></h3>
+    <pre><code>python src/astro_hunt_cli.py --lang en audit-target \
+  --lc-fits data/tess_exo01_tpf/TIC_141708335_S94_lc.fits \
+  --tpf-fits data/tess_exo01_tpf/TIC_141708335_S94_tp.fits \
+  --skip-catalogs</code></pre>
+    <p class="small"><span lang="en">On Windows, use backslashes in paths and a backtick (<code>`</code>) to continue a line. The CLI also offers <code>build-summary</code>, which builds the unified candidate/discarded table and a reproducible run manifest.</span>
+    <span lang="es">En Windows, usa barras invertidas en las rutas y un acento grave (<code>`</code>) para continuar una línea. La CLI también ofrece <code>build-summary</code>, que genera la tabla única de candidatos y descartados y un manifiesto reproducible.</span></p>
+  </section>
+
+  <!-- ======================= CITA, IA, LICENCIA ======================= -->
+  <section id="cite" class="wrap">
+    <h2><span lang="en">How to cite</span><span lang="es">Cómo citar</span></h2>
+    <p><span lang="en">If you use this software or its preregistered blind-validation dataset, please cite it as:</span>
+    <span lang="es">Si usas este software o su conjunto de datos de validación ciega preregistrada, cítalo así:</span></p>
+    <pre><code>Viridis, E. (2026). astro_hunt: Reproducible TESS Exoplanet Candidate
+Vetting Pipeline (Version 1.0.1) [Computer software]. Zenodo.
+https://doi.org/10.5281/zenodo.25393015</code></pre>
+    <ul class="facts">
+      <li><span lang="en">Zenodo DOI (v1.0.1): <a href="https://doi.org/10.5281/zenodo.25393015">10.5281/zenodo.25393015</a></span><span lang="es">DOI de Zenodo (v1.0.1): <a href="https://doi.org/10.5281/zenodo.25393015">10.5281/zenodo.25393015</a></span></li>
+      <li><span lang="en">Concept DOI (all versions): <a href="https://doi.org/10.5281/zenodo.25393014">10.5281/zenodo.25393014</a></span><span lang="es">DOI de concepto (todas las versiones): <a href="https://doi.org/10.5281/zenodo.25393014">10.5281/zenodo.25393014</a></span></li>
+      <li><span lang="en">Paper on Zenodo (8 pages): <a href="https://zenodo.org/records/25393015">zenodo.org/records/25393015</a></span><span lang="es">Artículo en Zenodo (8 páginas): <a href="https://zenodo.org/records/25393015">zenodo.org/records/25393015</a></span></li>
+      <li><span lang="en">Machine-readable metadata: <a href="https://github.com/effywhitedva-ops/astro-hunt/blob/main/CITATION.cff">CITATION.cff</a></span><span lang="es">Metadatos legibles por máquina: <a href="https://github.com/effywhitedva-ops/astro-hunt/blob/main/CITATION.cff">CITATION.cff</a></span></li>
+    </ul>
+
+    <h3><span lang="en">AI use disclosure</span><span lang="es">Declaración de uso de IA</span></h3>
+    <ul class="facts">
+      <li><span lang="en"><strong>Effy Viridis (Author):</strong> scientific direction, research questions, methodological decisions, preregistration sign-off, interpretation of astrophysical limits, and final authorship.</span>
+      <span lang="es"><strong>Effy Viridis (Autora):</strong> dirección científica, preguntas de investigación, decisiones metodológicas, aprobación del preregistro, interpretación de límites astrofísicos y autoría final.</span></li>
+      <li><span lang="en"><strong>Aetherios:</strong> pipeline implementation (<code>src/</code>), execution of calibration and preregistered blind validation runs, and initial test suite development under Effy Viridis's direction.</span>
+      <span lang="es"><strong>Aetherios:</strong> implementación del pipeline (<code>src/</code>), ejecución de las corridas de calibración y validación ciega preregistrada, y desarrollo inicial de la suite de pruebas bajo la dirección de Effy Viridis.</span></li>
+      <li><span lang="en"><strong>Shoggothsito:</strong> independent audit of hashes, leakage checks, metric recalculation from raw CSVs, methodological review, code documentation comments, bilingual CLI/README preparation, and <code>v1.0.0</code> release packaging.</span>
+      <span lang="es"><strong>Shoggothsito:</strong> auditoría independiente de hashes, control de fugas, recálculo de métricas desde los CSV crudos, revisión metodológica, documentación de comentarios en el código, preparación de la CLI y guías bilingües ES/EN, y empaquetado de la versión <code>v1.0.0</code>.</span></li>
+    </ul>
+    <p class="small"><span lang="en">All numerical results of the v3.6 validation were produced by executing deterministic Python code on public NASA MAST / TESS and ESA Gaia DR3 data and independently verified from the raw output files.</span>
+    <span lang="es">Todos los resultados numéricos de la validación v3.6 provienen de ejecutar código Python determinista sobre datos públicos de NASA MAST / TESS y ESA Gaia DR3, verificados de forma independiente a partir de los archivos de salida crudos.</span></p>
+
+    <h3><span lang="en">Reference</span><span lang="es">Referencia</span></h3>
+    <p>Giacalone, S., Dressing, C. D., Jensen, E. L. N., et al. (2021), <em>Vetting of 384 TESS Objects of Interest with TRICERATOPS and Statistical Validation of 12 Planet Candidates</em>, AJ, 161, 24.</p>
+
+    <h3><span lang="en">License</span><span lang="es">Licencia</span></h3>
+    <p><span lang="en">Released under the <a href="https://github.com/effywhitedva-ops/astro-hunt/blob/main/LICENSE">MIT License</a>, Copyright (c) 2026 Effy Viridis.</span>
+    <span lang="es">Publicado bajo <a href="https://github.com/effywhitedva-ops/astro-hunt/blob/main/LICENSE">licencia MIT</a>, Copyright (c) 2026 Effy Viridis.</span></p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>astro_hunt · Effy Viridis · <a href="https://github.com/effywhitedva-ops/astro-hunt">GitHub</a> · <a href="https://doi.org/10.5281/zenodo.25393015">Zenodo</a> · MIT</p>
+  </div>
+</footer>
+
+<script src="js/decision.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
